@@ -182,8 +182,10 @@ const notices = [
   ].join('\n'),
 ];
 const unlisted = [];
+const shipped = new Set();
 for (const path of listed) {
   const info = JSON.parse(readFileSync(join(path, 'package.json'), 'utf8'));
+  shipped.add(info.name);
   const license =
     typeof info.license === 'string' ? info.license : JSON.stringify(info.licenses ?? null);
   // LICENSE lists every shipped package by name on a line of its own.
@@ -216,6 +218,11 @@ for (const path of listed) {
 }
 if (unlisted.length)
   fail(`LICENSE does not list these shipped packages: ${[...new Set(unlisted)].join(', ')}`);
+// The other way round: a package named in the lists of LICENSE (a line of six spaces and one
+// name) that is no longer shipped. werift 0.26 dropped 30 packages, and nothing noticed.
+const named = [...projectLicense.matchAll(/^ {6}(\S+)[ \t]*\r?$/gm)].map(match => match[1]);
+const stale = [...new Set(named)].filter(packageName => !shipped.has(packageName));
+if (stale.length) fail(`LICENSE lists packages that are no longer shipped: ${stale.join(', ')}`);
 writeFileSync(
   join(stage, 'THIRD-PARTY-NOTICES.txt'),
   `${notices.join('\n\n\n')}\n`.replace(/\r?\n/g, windows ? '\r\n' : '\n')

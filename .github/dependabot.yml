@@ -3,9 +3,10 @@
 # Pull requests only: nothing is tagged or released. The release workflow runs on tags
 # alone, and CI checks every update pull request.
 #
-# A new or changed runtime package can pull in a package that LICENSE does not name yet.
-# installer/build.mjs then stops the release build on purpose, so before merging such an
-# update, add the new packages to both lists in LICENSE.
+# A new or changed runtime package can pull in a package that LICENSE does not name yet, or
+# drop one it still names. installer/build.mjs then stops the release build on purpose, so
+# before merging such an update, bring both lists in LICENSE in line. CI does not build the
+# bundle; `node installer/build.mjs --no-zip` shows it before the release does.
 version: 2
 updates:
   - package-ecosystem: npm
