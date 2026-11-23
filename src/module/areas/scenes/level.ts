@@ -76,9 +76,17 @@ function levelChanges(patch: LevelPatch): Record<string, unknown> {
   return changes;
 }
 
-function sameColor(a: unknown, b: string): boolean {
-  if (typeof a === 'number') return `#${a.toString(16).padStart(6, '0')}` === b.toLowerCase();
-  return typeof a === 'string' && a.toLowerCase() === b.toLowerCase();
+/**
+ * Whether a stored colour is the hex colour asked for. Foundry initializes a
+ * ColorField as a Color, which extends Number: an object, not a number. Read
+ * back from a level it never matched, so every new background colour was
+ * reported as not taking effect although it did.
+ */
+export function sameColor(a: unknown, b: string): boolean {
+  const value = a instanceof Number ? a.valueOf() : a;
+  if (typeof value === 'number')
+    return `#${value.toString(16).padStart(6, '0')}` === b.toLowerCase();
+  return typeof value === 'string' && value.toLowerCase() === b.toLowerCase();
 }
 
 function takesEffect(level: FoundryScenesLevel | undefined, patch: LevelPatch): boolean {
