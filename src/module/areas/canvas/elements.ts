@@ -208,11 +208,26 @@ export const createCanvasElements: QueryHandler = {
         : madeIds.filter(id => stored.get(id));
       const complete = found.length === source.length;
       const warnings: string[] = [];
-      const created = found.map((id, index) => {
+      // Foundry does not promise to return new elements in the order they were sent
+      // (four lights came back with the last two swapped), so each one is compared
+      // with the request it matches best, not with the one at its position.
+      const unmatched = source.map(entry => {
+        const { flags: _flags, ...asked } = entry as Record<string, unknown>;
+        return asked;
+      });
+      const created = found.map(id => {
         const now = (stored.get(id) as FoundryCanvasElement).toObject();
         if (complete) {
-          const { flags: _flags, ...asked } = source[index] as Record<string, unknown>;
-          const different = differences(asked, now);
+          let best = 0;
+          let different = differences(unmatched[0] ?? {}, now);
+          for (let index = 1; index < unmatched.length && different.length; index += 1) {
+            const candidate = differences(unmatched[index] ?? {}, now);
+            if (candidate.length < different.length) {
+              best = index;
+              different = candidate;
+            }
+          }
+          unmatched.splice(best, 1);
           if (different.length) warnings.push(`${type} ${id}: ${differenceText(different)}.`);
         }
         return { stored: now, summary: summarize(type, { ...now, _id: id }) };

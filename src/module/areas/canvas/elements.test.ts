@@ -81,6 +81,24 @@ describe('creating', () => {
     expect(change.targets[0]).toMatchObject({ id, documentName: 'Wall' });
   });
 
+  it('compares each new element with its own request when Foundry returns them reordered', async () => {
+    setup = openCanvas();
+    const scene = setup.scene as unknown as {
+      createEmbeddedDocuments(name: string, data: unknown[]): Promise<unknown[]>;
+    };
+    const original = scene.createEmbeddedDocuments.bind(scene);
+    scene.createEmbeddedDocuments = async (name, data) => (await original(name, data)).reverse();
+    const answer = (await setup.harness.query('createCanvasElements', {
+      elementType: 'light',
+      elements: [
+        { x: 300, y: 600, config: { dim: 6, bright: 3 } },
+        { x: 1500, y: 600, config: { dim: 3, bright: 1 } },
+      ],
+    })) as { created: Array<Record<string, unknown>>; warnings: string[] };
+    expect(answer.created.map(light => light['x'])).toEqual([1500, 300]);
+    expect(answer.warnings).toEqual([]);
+  });
+
   it('creates a region with its behaviors', async () => {
     setup = openCanvas();
     const answer = (await setup.harness.query('createCanvasElements', {
