@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { MODULE_ID } from '../../../common/constants.js';
 import type { FakeDocument, FakeFoundry } from '../../../testing/fake-foundry.js';
+import { snapshot } from './resolve.js';
 import { openGeneric, type GenericSetup } from './testing.js';
 
 let setup: GenericSetup | null = null;
@@ -492,5 +493,93 @@ describe('deleteDocument with a macro', () => {
     const done = (await harness.query('deleteDocument', { uuid: 'Macro.free' })) as Answer;
     expect(done['deleted']).toBe(true);
     expect(foundry.collection('Macro').get('free')).toBeUndefined();
+  });
+});
+
+/**
+ * dnd5e wraps the source data of every spell in a Proxy, which
+ * structuredClone refuses (issue #28). The fake documents have no `_source` of
+ * their own, so the spells here get one like it.
+ */
+describe('documents whose source is a Proxy', () => {
+  function openWithSpells(settings: Record<string, unknown> = {}): GenericSetup {
+    const opened = open(settings);
+    opened.foundry.defineDocumentType('Item', {
+      ...opened.foundry.documentType('Item'),
+      extend: document => {
+        if (document['type'] !== 'spell') return;
+        Object.defineProperty(document, '_source', {
+          get: () => new Proxy(document.toObject(), {}),
+          enumerable: false,
+        });
+      },
+    });
+    (opened.foundry.game['documentTypes'] as Record<string, string[]>)['Item']?.push('spell');
+    opened.foundry.seed('Item', {
+      _id: 'sp1',
+      name: 'Fireball',
+      type: 'spell',
+      system: { level: 3, description: { value: 'Boom' } },
+    });
+    return opened;
+  }
+  const spell = (foundry: FakeFoundry, id = 'sp1') =>
+    foundry.collection('Item').get(id) as FakeDocument | undefined;
+
+  it('previews and writes an update, flags included, and logs plain data', async () => {
+    const { harness, foundry } = openWithSpells();
+    expect(() => structuredClone(spell(foundry)?.['_source'])).toThrow(/could not be cloned/);
+    const changes = { 'system.description.value': 'Bang', 'flags.my-module.note': 'x' };
+    const dry = (await harness.query('updateDocument', {
+      uuid: 'Item.sp1',
+      changes,
+      dryRun: true,
+    })) as Answer;
+    expect(dry).toMatchObject({ dryRun: true, allowed: true });
+    expect(spell(foundry)?.['system']).toEqual({ level: 3, description: { value: 'Boom' } });
+
+    const done = (await harness.query('updateDocument', { uuid: 'Item.sp1', changes })) as Answer;
+    expect(done).toMatchObject({ updated: true, notApplied: [] });
+    expect(spell(foundry)?.['system']).toEqual({ level: 3, description: { value: 'Bang' } });
+    const entry = harness.changeLog.list()[0];
+    expect(entry).toMatchObject({ action: 'update', undoable: true });
+    expect(structuredClone(entry?.before)).toMatchObject({
+      system: { description: { value: 'Boom' } },
+    });
+  });
+
+  it('reports and logs a new one instead of failing after it was created', async () => {
+    const { harness, foundry } = openWithSpells();
+    const answer = (await harness.query('createDocument', {
+      documentType: 'Item',
+      data: { name: 'Light', type: 'spell' },
+    })) as Answer;
+    expect(answer).toMatchObject({ created: true, name: 'Light', type: 'spell' });
+    expect(spell(foundry, String(answer['id']))).toBeDefined();
+    expect(harness.changeLog.list()).toHaveLength(1);
+  });
+
+  it('deletes one from an actor and keeps it for undo', async () => {
+    const { harness, foundry } = openWithSpells({ permActors: 'full' });
+    foundry.seed('Actor', {
+      _id: 'mage',
+      name: 'Mage',
+      type: 'npc',
+      items: [{ _id: 'sp2', name: 'Shield', type: 'spell' }],
+    });
+    const items = () =>
+      (foundry.collection('Actor').get('mage') as FakeDocument).getEmbeddedCollection('Item');
+    expect(() => structuredClone(items().get('sp2')?.['_source'])).toThrow();
+    await harness.query('deleteDocument', { uuid: 'Actor.mage.Item.sp2' });
+    expect(items().get('sp2')).toBeUndefined();
+    expect(structuredClone(harness.changeLog.list()[0]?.before)).toMatchObject({ name: 'Shield' });
+  });
+
+  it('snapshots the stored data, not a toObject() that leaves some of it out', () => {
+    const stored = { name: 'Guard', delta: { name: 'Old guard' } };
+    const token = { _source: stored, toObject: () => ({ ...stored, delta: null }) };
+    const copied = snapshot(token);
+    expect(copied).toEqual(stored);
+    expect(copied['delta']).not.toBe(stored.delta);
   });
 });

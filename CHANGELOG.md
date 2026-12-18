@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+- **Spells can be changed in D&D 5e.** `update-document`, `delete-document` and
+  `create-document` failed on every spell with "structuredClone ... could not be cloned", even
+  as a dry run. `create-document` was the worst of them: it created the spell, then reported a
+  failure and left it out of the change log. All three now work, for spells in the world and
+  on an actor. Thank you to [PAKucera](https://github.com/PAKucera) for the precise report and
+  the diagnosis (issue #28).
+- **Two false alarms are gone.** `update-scene` no longer claims that a new background colour
+  was not applied when it was, and `create-canvas-elements` no longer warns about lights or
+  walls that Foundry merely returned in another order.
+
 ## [14.2611.2] - 2026-11-23
 
 - **Switch the bridge off on one device.** A click on the status indicator now opens a small

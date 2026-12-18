@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  copyData,
   canonicalPath,
   diffValues,
   fingerprint,
@@ -145,5 +146,29 @@ describe('diff and conditions', () => {
     expect(fingerprint('abc')).toBe(fingerprint('abc'));
     expect(fingerprint('abc')).not.toBe(fingerprint('abd'));
     expect(reportValue('x'.repeat(50), 10)).toMatchObject({ shortened: true, chars: 52 });
+  });
+});
+
+describe('copyData', () => {
+  it('copies data inside a Proxy, at the top and further down', () => {
+    const inner = { value: 'Hot', tags: ['fire', { level: 3 }] };
+    const data = new Proxy({ name: 'Fireball', system: new Proxy(inner, {}) }, {});
+    expect(() => structuredClone(data)).toThrow(/could not be cloned/);
+    const copied = copyData(data);
+    expect(copied).toEqual({ name: 'Fireball', system: inner });
+    expect(() => structuredClone(copied)).not.toThrow();
+    copied.system.tags.push('changed');
+    expect(inner.tags).toHaveLength(2);
+  });
+
+  it('keeps what structuredClone keeps and refuses what it refuses', () => {
+    const date = new Date(0);
+    const data = { none: null, gone: undefined, when: date, list: [1, [2]], empty: {} };
+    expect(copyData(data)).toEqual(structuredClone(data));
+    expect(copyData(data).when).not.toBe(date);
+    expect(copyData(undefined)).toBeUndefined();
+    const reserved = JSON.parse('{"__proto__": {"a": 1}}') as object;
+    expect(Object.keys(copyData(reserved))).toEqual(['__proto__']);
+    expect(() => copyData({ run: () => 1 })).toThrow();
   });
 });

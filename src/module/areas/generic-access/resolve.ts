@@ -11,6 +11,7 @@
  * by the compendium tools, and generic access never goes around them.
  */
 import {
+  copyData,
   isPlainRecord,
   parsePath,
   PathError,
@@ -142,9 +143,15 @@ export function sourceOf(document: unknown): Data {
   return isPlainRecord(document) ? document : {};
 }
 
-/** A copy of the stored data, to compare before and after a write. */
+/**
+ * A copy of the stored data, to compare before and after a write.
+ *
+ * Of `_source`, not of `toObject()`: for a token whose actor is gone, Foundry's
+ * `toObject()` answers `delta: null` although data is stored, and an undone
+ * deletion would lose it. `_source` may be a Proxy, which `copyData` allows for.
+ */
 export function snapshot(document: unknown): Data {
-  return structuredClone(sourceOf(document));
+  return copyData(sourceOf(document));
 }
 
 /** The data without fields that are never shown. */

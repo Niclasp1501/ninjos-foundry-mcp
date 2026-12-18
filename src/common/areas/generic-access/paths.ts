@@ -48,8 +48,23 @@ function hasOwn(node: Data, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(node, key);
 }
 
-function copy<T>(value: T): T {
-  return value === undefined ? value : structuredClone(value);
+/**
+ * A deep copy of document data, for data that may be wrapped in a Proxy.
+ *
+ * `structuredClone` refuses every Proxy ("#<Object> could not be cloned"), and
+ * the source data of a document can be one: dnd5e hands Foundry the data of
+ * every spell inside a Proxy, and Foundry keeps it as `_source`. Plain objects
+ * and lists are therefore copied entry by entry; anything else still goes to
+ * `structuredClone`, which names what it cannot copy.
+ */
+export function copyData<T>(value: T): T {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return value;
+  if (Array.isArray(value)) return value.map(entry => copyData<unknown>(entry)) as T;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return structuredClone(value);
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [key, copyData<unknown>(entry)])
+  ) as T;
 }
 
 export function sameJson(a: unknown, b: unknown): boolean {
@@ -165,14 +180,14 @@ export function mergeChanges(target: Data, changes: Data, where = ''): void {
       if (!isPlainRecord(node[last])) node[last] = {};
       mergeChanges(node[last] as Data, value, `${where}${key}.`);
     } else {
-      node[last] = copy(value);
+      node[last] = copyData(value);
     }
   }
 }
 
 /** An object value with its dotted keys expanded, without merging into anything. */
 function expanded(value: unknown): unknown {
-  if (!isPlainRecord(value)) return copy(value);
+  if (!isPlainRecord(value)) return copyData(value);
   const out: Data = {};
   mergeChanges(out, value);
   return out;
@@ -256,10 +271,10 @@ export function foundryChanges(before: Data, after: Data): Data {
     }
     for (const [key, value] of Object.entries(to)) {
       const path = `${prefix}${key}`;
-      if (!hasOwn(from, key)) out[path] = copy(value);
+      if (!hasOwn(from, key)) out[path] = copyData(value);
       else if (isPlainRecord(from[key]) && isPlainRecord(value))
         walk(from[key] as Data, value, `${path}.`);
-      else if (!sameJson(from[key], value)) out[path] = copy(value);
+      else if (!sameJson(from[key], value)) out[path] = copyData(value);
     }
   };
   walk(before, after, '');
@@ -290,8 +305,8 @@ export function diffValues(before: unknown, after: unknown, path = ''): DiffEntr
     return out;
   }
   const entry: DiffEntry = { path: path || '(the document)' };
-  if (before !== undefined) entry.before = copy(before);
-  if (after !== undefined) entry.after = copy(after);
+  if (before !== undefined) entry.before = copyData(before);
+  if (after !== undefined) entry.after = copyData(after);
   out.push(entry);
   return out;
 }
@@ -355,7 +370,7 @@ export function planUpdate(current: Data, input: UpdateInput): UpdatePlan {
     if (operator)
       throw new PathError(`"${path}" uses Foundry's update operator "${operator.slice(0, 2)}"`);
   }
-  const expected = copy(current);
+  const expected = copyData(current);
   const sets = Object.entries(input.changes ?? {}).map(([key, value]) => ({
     key,
     path: canonicalPath(key),
