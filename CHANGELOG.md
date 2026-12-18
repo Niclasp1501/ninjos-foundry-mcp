@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [14.2612.1] - 2026-12-18
 
 - **Spells can be changed in D&D 5e.** `update-document`, `delete-document` and
   `create-document` failed on every spell with "structuredClone ... could not be cloned", even
@@ -11,6 +11,11 @@
 - **Two false alarms are gone.** `update-scene` no longer claims that a new background colour
   was not applied when it was, and `create-canvas-elements` no longer warns about lights or
   walls that Foundry merely returned in another order.
+
+### Premium
+
+This module has no premium add-on and needs none. For some of my other modules there are
+premium add-ons, for members on [Patreon](https://www.patreon.com/ninjosforge).
 
 ## [14.2611.2] - 2026-11-23
 
