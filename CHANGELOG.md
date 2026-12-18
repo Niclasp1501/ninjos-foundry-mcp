@@ -8,6 +8,9 @@
   failure and left it out of the change log. All three now work, for spells in the world and
   on an actor. Thank you to [PAKucera](https://github.com/PAKucera) for the precise report and
   the diagnosis (issue #28).
+- **Undo brings a scene's background back.** In Foundry 14, `undo-change` after `update-scene`
+  could not restore the previous background image or colour. Now it does. This applies to
+  changes made from this version on.
 - **Two false alarms are gone.** `update-scene` no longer claims that a new background colour
   was not applied when it was, and `create-canvas-elements` no longer warns about lights or
   walls that Foundry merely returned in another order.

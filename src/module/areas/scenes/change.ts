@@ -15,7 +15,7 @@ import { afterWriteWarning, errorText, settleWrite } from '../../client-errors.j
 import type { QueryHandler } from '../../dispatcher.js';
 import { requireWorld } from '../../world-ready.js';
 import { ensureFolderPath } from './folders.js';
-import { hasLevels, patchLevel } from './level.js';
+import { hasLevels, mainLevel, patchLevel } from './level.js';
 import { journalLink } from './links.js';
 import { measureMedia, renewThumbnail } from './media.js';
 import {
@@ -167,30 +167,59 @@ export const updateScene: QueryHandler = {
         checks.push(['folder', () => idOf(scene.folder) === folder.id]);
       }
 
-      const before = scene.toObject();
-      const previous: Record<string, unknown> = {};
-      for (const key of Object.keys(changes)) {
-        const top = key.split('.')[0] ?? key;
-        previous[top] = before[top] === undefined ? null : structuredClone(before[top]);
-      }
+      // Foundry adds the _id to the object it is given, so the names are taken before.
+      const names = Object.keys(changes);
+      const levelPatch = {
+        ...(background ? { src: background } : {}),
+        ...(color ? { color } : {}),
+      };
+      const onLevel = Object.keys(levelPatch) as Array<keyof typeof levelPatch>;
+      const levelId = onLevel.length ? mainLevel(scene)?.id : undefined;
+      // Since Foundry 14 the scene only reads its background from the level. What the
+      // level held is logged for the level: written to the scene, undo has no effect.
+      const tops = [...new Set(names.map(key => key.split('.')[0] ?? key))].filter(
+        top => !levelId || (top !== 'background' && top !== 'backgroundColor')
+      );
+      const states = () => {
+        const data = scene.toObject();
+        const own = Object.fromEntries(
+          tops.map(top => [top, data[top] === undefined ? null : structuredClone(data[top])])
+        );
+        const stored = levelId ? scene.levels?.get(levelId)?.toObject()['background'] : undefined;
+        const held = isRecord(stored) ? stored : {};
+        const level = Object.fromEntries(onLevel.map(key => [key, held[key] ?? null]));
+        return [...(tops.length ? [own] : []), ...(levelId ? [{ background: level }] : [])];
+      };
+      const stateOf = (list: Array<Record<string, unknown>>) => (list.length > 1 ? list : list[0]);
+      const before = states();
 
       await scene.update(changes);
+      const outcome = onLevel.length ? await patchLevel(scene, levelPatch) : undefined;
       context.recordChange({
         query: 'updateScene',
         tool: 'update-scene',
         document: 'Scenes',
         action: 'update',
-        targets: [{ id: scene.id, uuid: scene.uuid, name: scene.name }],
-        summary: `Changed ${Object.keys(changes).join(', ')} of the scene "${scene.name}".`,
-        before: previous,
+        targets: [
+          ...(tops.length ? [{ id: scene.id, uuid: scene.uuid, name: scene.name }] : []),
+          ...(levelId
+            ? [
+                {
+                  id: levelId,
+                  uuid: `${scene.uuid}.Level.${levelId}`,
+                  name: scene.name,
+                  documentName: 'Level',
+                },
+              ]
+            : []),
+        ],
+        summary: `Changed ${names.join(', ')} of the scene "${scene.name}".`,
+        before: stateOf(before),
+        after: stateOf(states()),
       });
 
       let levelPatched: boolean | undefined;
-      if (background || color) {
-        const outcome = await patchLevel(scene, {
-          ...(background ? { src: background } : {}),
-          ...(color ? { color } : {}),
-        });
+      if (outcome) {
         levelPatched = outcome.levelPatched;
         if (!outcome.levelPatched && hasLevels(scene))
           fail(

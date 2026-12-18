@@ -371,7 +371,46 @@ describe('updateScene', () => {
     });
     const entry = h.changeLog.list()[0];
     expect(entry).toMatchObject({ action: 'update', undoable: true });
-    expect(entry?.before).toMatchObject({ name: 'Alt', background: { src: 'Maps/Alt.webp' } });
+    expect(entry?.summary).not.toContain('_id');
+    expect(entry?.targets).toMatchObject([
+      { id: doc.id, name: 'SC Hafen Nacht' },
+      { uuid: `Scene.${doc.id}.Level.${levels(doc)[0]?.id}`, documentName: 'Level' },
+    ]);
+    expect(entry?.before).toMatchObject([
+      { name: 'Alt', width: 1000, height: 800 },
+      { background: { src: 'Maps/Alt.webp', color: null } },
+    ]);
+
+    // One change, one undo: the scene and the level Foundry draws the background from.
+    await h.query('undoChanges', { changeId: entry?.id });
+    expect(doc).toMatchObject({ name: 'Alt', width: 1000, height: 800 });
+    expect(levels(doc)[0]?.['background']).toEqual({ src: 'Maps/Alt.webp', color: null });
+  });
+
+  it('logs a new background colour for the level alone and undoes it', async () => {
+    const h = open();
+    const doc = scene(h, { name: 'Kai' });
+    level(h, doc, { background: { src: null, color: '#999999' } });
+    await h.query('updateScene', { sceneIdentifier: 'Kai', backgroundColor: '#2b2620' });
+    expect(levels(doc)[0]?.['background']).toMatchObject({ color: '#2b2620' });
+    const entry = h.changeLog.list()[0];
+    expect(entry?.targets).toHaveLength(1);
+    expect(entry?.before).toEqual({ background: { color: '#999999' } });
+
+    await h.query('undoChanges', {});
+    expect(levels(doc)[0]?.['background']).toEqual({ src: null, color: '#999999' });
+    const restoration = h.changeLog.list()[0];
+    await h.query('undoChanges', { changeId: restoration?.id });
+    expect(levels(doc)[0]?.['background']).toMatchObject({ color: '#2b2620' });
+  });
+
+  it('logs the background on the scene itself where Foundry has no levels', async () => {
+    const h = open({ version: '13.351' }, { levels: false });
+    const doc = scene(h, { name: 'Kai', background: { src: 'Maps/Alt.webp' } });
+    await h.query('updateScene', { sceneIdentifier: 'Kai', background: 'Maps/Hafen Nacht.webp' });
+    expect(h.changeLog.list()[0]?.targets).toMatchObject([{ id: doc.id }]);
+    await h.query('undoChanges', {});
+    expect(doc['background']).toEqual({ src: 'Maps/Alt.webp' });
   });
 
   it('removes the journal link with an empty identifier and moves to no folder with an empty path', async () => {
