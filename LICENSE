@@ -105,13 +105,17 @@ THIRD-PARTY MATERIAL
 
     MIT License:
       @leichtgewicht/ip-codec
+      @types/dns-packet
       @types/dom-mediacapture-transform
       @types/dom-webcodecs
+      @types/multicast-dns
+      @types/node
       base64-js
       buffer
       dns-packet
       multicast-dns
       thunky
+      undici-types
       werift
       ws
       zod
@@ -120,6 +124,7 @@ THIRD-PARTY MATERIAL
     Apache License 2.0:
       @modelcontextprotocol/core
       @modelcontextprotocol/server
+      @opentelemetry/api
       playwright-core
     Mozilla Public License 2.0:
       mediabunny
@@ -274,13 +279,17 @@ FREMDES MATERIAL
 
     MIT-Lizenz:
       @leichtgewicht/ip-codec
+      @types/dns-packet
       @types/dom-mediacapture-transform
       @types/dom-webcodecs
+      @types/multicast-dns
+      @types/node
       base64-js
       buffer
       dns-packet
       multicast-dns
       thunky
+      undici-types
       werift
       ws
       zod
@@ -289,6 +298,7 @@ FREMDES MATERIAL
     Apache-Lizenz 2.0:
       @modelcontextprotocol/core
       @modelcontextprotocol/server
+      @opentelemetry/api
       playwright-core
     Mozilla Public License 2.0:
       mediabunny
