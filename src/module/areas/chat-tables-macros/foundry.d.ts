@@ -65,6 +65,11 @@ interface FoundryChatTablesMacro extends FoundryDocument {
   author?: unknown;
   folder?: unknown;
   img?: unknown;
+  /** Foundry's execution check; since 14.371 it includes the approval of script macros. */
+  canUserExecute?: (user: unknown) => boolean;
+  canExecute?: boolean;
+  /** Since 14.371: false for a script macro a player wrote or changed, until a Gamemaster approves it. */
+  isApproved?: boolean;
 }
 
 interface FoundryChatTablesScene extends FoundryDocument {

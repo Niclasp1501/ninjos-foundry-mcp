@@ -60,6 +60,26 @@ function commandOf(macro: FoundryChatTablesMacro): string {
   return typeof macro.command === 'string' ? macro.command : '';
 }
 
+/**
+ * Why Foundry would not let the connected user run this macro, or null.
+ *
+ * Since Foundry 14.371 a script macro that a player wrote or changed runs for
+ * nobody else until a Gamemaster approves it. Foundry checks that in
+ * Macro#execute, and this module runs scripts itself (see the top of this
+ * file), so it asks Foundry the same question first. Before 14.371 the answer
+ * depends on ownership alone, which a Gamemaster always has.
+ */
+function executionRefusal(macro: FoundryChatTablesMacro): string | null {
+  const allowed =
+    typeof macro.canUserExecute === 'function' ? macro.canUserExecute(game.user) : macro.canExecute;
+  if (allowed !== false) return null;
+  const label = `Macro "${macro.name}" (id ${macro.id})`;
+  return macro.isApproved === false
+    ? `${label} is a script macro that a player wrote or changed, and no Gamemaster has approved it. ` +
+        'Foundry lets nobody else run it until a Gamemaster approves it in the macro sheet. Nothing ran.'
+    : `Foundry does not let the connected user run ${label}. Nothing ran.`;
+}
+
 export const listMacros: QueryHandler = {
   access: { kind: 'read' },
   run: data => {
@@ -87,7 +107,10 @@ export const listMacros: QueryHandler = {
           folder: folderId ? folderPathOf(folderId).path || null : null,
           author: authorId ? userLabel(authorId) : null,
           commandLines: command ? command.split('\n').length : 0,
-          runnable: macroRunnable(typeOf(macro)),
+          runnable: macroRunnable(typeOf(macro)) && executionRefusal(macro) === null,
+          ...(macro.isApproved === false && typeOf(macro) === 'script'
+            ? { needsApproval: true }
+            : {}),
           ...(includeCommand ? { command } : {}),
         };
       }),
@@ -290,6 +313,8 @@ export const executeMacro: QueryHandler = {
     const macro = findMacro(requiredText(input, 'macroId'));
     const type = typeOf(macro);
     context.requireAccess(macroExecutionAccess(type, macro.name));
+    const refusal = executionRefusal(macro);
+    if (refusal) throw new QueryError('PERMISSION_DENIED', refusal);
     const command = commandOf(macro);
     if (!command.trim())
       throw new QueryError(

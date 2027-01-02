@@ -154,6 +154,29 @@ describe('executeMacro', () => {
     });
   });
 
+  it('refuses a script macro that Foundry 14.371 holds back until a Gamemaster approves it', async () => {
+    const { harness, foundry } = open({ [LEVEL]: 'all' });
+    seedMacros(foundry);
+    const sum = foundry.collection('Macro').get('sum') as Record<string, unknown>;
+    sum['isApproved'] = false;
+    sum['canUserExecute'] = () => false;
+    await expect(harness.query('executeMacro', { macroId: 'Sum' })).rejects.toMatchObject({
+      moduleCode: 'PERMISSION_DENIED',
+      message: expect.stringContaining('no Gamemaster has approved it'),
+    });
+    expect(foundry.notifications).toEqual([]);
+    const listed = (await harness.query('listMacros', { type: 'script' })) as {
+      macros: Array<Record<string, unknown>>;
+    };
+    expect(listed.macros[0]).toMatchObject({ id: 'sum', runnable: false, needsApproval: true });
+
+    sum['isApproved'] = true;
+    sum['canUserExecute'] = () => true;
+    await expect(
+      harness.query('executeMacro', { macroId: 'Sum', args: { a: 1, b: 2 } })
+    ).resolves.toBeDefined();
+  });
+
   it('refuses a script macro at "chat"', async () => {
     const { harness, foundry } = open({ [LEVEL]: 'chat' });
     seedMacros(foundry);

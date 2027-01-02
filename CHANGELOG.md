@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- **Foundry 14.371: unapproved script macros stay unapproved.** Since 14.371 a script macro that
+  a player wrote or changed runs for nobody else until a Gamemaster approves it. `execute-macro`
+  now respects that and says so, and `list-macros` marks such a macro as needing approval.
+  Before, the AI could have run it, because the module runs scripts itself.
+
 ## [14.2612.1] - 2026-12-18
 
 - **Spells can be changed in D&D 5e.** `update-document`, `delete-document` and
