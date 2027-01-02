@@ -1,11 +1,18 @@
 # Changelog
 
-## [Unreleased]
+## [14.2701.1] - 2027-01-02
 
 - **Foundry 14.371: unapproved script macros stay unapproved.** Since 14.371 a script macro that
   a player wrote or changed runs for nobody else until a Gamemaster approves it. `execute-macro`
   now respects that and says so, and `list-macros` marks such a macro as needing approval.
   Before, the AI could have run it, because the module runs scripts itself.
+- **Updated PC server libraries.** The MCP SDK (2.5.0), the WebRTC library werift (0.29.4), ws
+  and playwright-core are on their current versions.
+
+### Premium
+
+This module has no premium add-on and needs none. For some of my other modules there are
+premium add-ons, for members on [Patreon](https://www.patreon.com/ninjosforge).
 
 ## [14.2612.1] - 2026-12-18
 
